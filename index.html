@@ -464,12 +464,10 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
             <li><button class="panda-card" type="button" aria-label="View panda #3182" aria-haspopup="dialog"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAWCAIAAABL1vtsAAAArUlEQVR4nGP4f+MQhYhhWBohCAb4NWCqYUCWUwADPKZgVYPdCDwAnxFwR37HC/B5BGIEfv1wU3CGBTH6MU3BYoQCDCDrQRMkYAQ85DCDAFkNjV0BAf/BABr+YEBCWCAbgQxINgJuOdw5hI3AagquoMWXU9FUf+ha8KFrAR792I3Q0tJ74GoFQSs0FFZoKMC5Wlp6BIyA+x+XEfBwwWeElpYeQUTACMy4xARoRgAABh8UjVaixcYAAAAASUVORK5CYII=" width="22" height="22" alt="" loading="lazy"><span>#3182</span></button></li>
         </ul>
       </section>
-      <section id="collection-payment-review" class="swap-card" style="margin-top:24px" aria-labelledby="collection-review-heading" hidden>
-        <h2 id="collection-review-heading" tabindex="-1">Confirm payment</h2>
-        <p id="collection-review-total"></p>
-        <p>Network fees apply. This payment supports the collection and does not mint or reserve an NFT.</p>
-        <button class="primary-button" id="collection-review-confirm" type="button">Confirm in wallet</button>
-      </section>
+      <div id="collection-payment-review" role="status" hidden style="position:fixed;z-index:5;bottom:0;left:0;right:0;padding:10px 16px;background:#21182d;border-top:1px solid #725c88;text-align:center;color:#fff;font-size:14px">
+        <strong id="collection-review-total"></strong>
+        <span> · Network fees apply · Collection payment only, no NFT</span>
+      </div>
     </section>
 
     <section id="waitlist" data-view="waitlist" aria-labelledby="waitlist-heading" hidden>
@@ -1100,8 +1098,10 @@ const MINT_CONFIG = {
   const configured = contractMode || payMode;
   let busy = false, minted = null;
   let reviewedPayment;
+  let quoteTimer, expiryTimer;
   const paymentReview = $m("collection-payment-review");
   function clearPaymentReview() {
+    clearTimeout(expiryTimer);
     reviewedPayment = undefined;
     paymentReview.hidden = true;
   }
@@ -1278,64 +1278,68 @@ const MINT_CONFIG = {
     } finally { busy = false; paint(); }
   }
 
-  form.addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    if (!E || !configured) return;
-    if (!connected()) { $m("wallet-button").click(); return; }
-    if (payMode) {
-      const q = qty();
-      if (!q || busy) return;
-      const key = q + ":" + browserWallet.address.toLowerCase();
-      clearPaymentReview();
-      const session = browserWallet;
-      const original = session.address;
-      busy = true;
-      paint();
-      say("Checking supported wallet balances…");
-      try {
-        const plan = await choosePayment(session,q);
-        if (browserWallet !== session || session.address !== original || qty() !== q) {
-          say("Wallet or quantity changed. Check your balance again.");
-          return;
-        }
-        reviewedPayment = {key,plan,expires:Date.now()+60000};
-        say("");
-        $m("collection-review-total").textContent = plan.amount + " on " + plan.network;
-        paymentReview.hidden = false;
-        $m("collection-review-heading").focus({preventScroll:true});
-        paymentReview.scrollIntoView({block:"start"});
-      } catch (error) {
-        say(error.message);
-      } finally {
-        busy = false;
-        paint();
-      }
-      return;
-    }
-    run();
-  });
-  $m("collection-review-confirm").addEventListener("click", () => {
-    if (!reviewedPayment || busy) return;
-    const {key, plan, expires} = reviewedPayment;
-    const currentKey = connected() ? qty() + ":" + browserWallet.address.toLowerCase() : "";
+  async function preparePayment() {
+    if (!E || !payMode || !connected() || !qty() || busy || location.hash !== "#mint") return;
+    const session = browserWallet;
+    const payer = session.address.toLowerCase();
+    const q = qty();
+    const key = q + ":" + payer;
+    if (reviewedPayment?.key === key && reviewedPayment.expires > Date.now()) return;
     clearPaymentReview();
-    quoteBtn.scrollIntoView({block:"center"});
-    if (key !== currentKey || expires <= Date.now()) {
-      say("Payment quote changed or expired. Select Pay to review again.");
-      quoteBtn.focus({preventScroll:true});
+    busy = true;
+    paint();
+    say("Checking supported wallet balances…");
+    try {
+      const plan = await choosePayment(session,q);
+      if (browserWallet !== session || session.address.toLowerCase() !== payer || qty() !== q || location.hash !== "#mint") {
+        queueQuote();
+        return;
+      }
+      reviewedPayment = {key,plan,expires:Date.now()+60000};
+      $m("collection-review-total").textContent = plan.amount + " on " + plan.network;
+      paymentReview.hidden = false;
+      expiryTimer = setTimeout(() => { clearPaymentReview(); queueQuote(); }, 60000);
+      say("");
+    } catch (error) {
+      say(error.message);
+    } finally {
+      busy = false;
+      paint();
+    }
+  }
+  function queueQuote() {
+    clearTimeout(quoteTimer);
+    quoteTimer = setTimeout(() => void preparePayment(), 250);
+  }
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (!E || !configured || busy) return;
+    if (!connected()) { $m("wallet-button").click(); return; }
+    if (!payMode) { void run(); return; }
+    const key = qty() + ":" + browserWallet.address.toLowerCase();
+    if (reviewedPayment?.key !== key || reviewedPayment.expires <= Date.now() || paymentReview.hidden) {
+      void preparePayment();
       return;
     }
+    const {plan} = reviewedPayment;
+    clearPaymentReview();
     void run(plan);
   });
   window.addEventListener("pandalzero:wallet-change", () => {
     if (reviewedPayment && !reviewedPayment.key.endsWith(":" + browserWallet?.address.toLowerCase())) clearPaymentReview();
     if (!busy && !reviewedPayment) say(connected() ? "Wallet connected." : "Connect a wallet to pay.");
     paint();
+    queueQuote();
+  });
+  window.addEventListener("hashchange", () => {
+    if (location.hash !== "#mint") clearPaymentReview();
+    else queueQuote();
   });
   window.addEventListener("pandalzero:network-change", paint);
   window.addEventListener("pandalzero:mint-quantity-change", () => {
-    if (reviewedPayment) { clearPaymentReview(); say(""); }
+    clearPaymentReview();
     paint();
+    queueQuote();
   });
 
   if (!configured) {
@@ -1348,7 +1352,7 @@ const MINT_CONFIG = {
     noteEl.hidden = true;
     say("Connect a wallet to pay.");
   }
-  paint(); readSupply(); setInterval(readSupply, 20000);
+  paint(); queueQuote(); readSupply(); setInterval(readSupply, 20000);
 })();
 </script>
 </body>
