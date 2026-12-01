@@ -436,7 +436,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
             </fieldset>
             <button class="primary-button" id="mint-quote-button" type="submit" disabled>Connect Wallet</button>
             <button class="primary-button" id="mint-pay-button" type="button" hidden>Pay with wallet</button>
-            <p class="checkout-help" id="collection-payment-review" role="status" hidden><strong id="collection-review-total"></strong><span> · Network fees apply · No NFT is issued or reserved.</span></p>
+            <p class="checkout-help" id="collection-payment-review" lang="zh-Hans" role="status" hidden><strong id="collection-review-total"></strong><span> · 需另付网络手续费 · 本次付款不会铸造或预留 NFT。</span></p>
             <p class="checkout-help" id="mint-payment-status" role="status">Connect a wallet to pay.</p>
           </form>
           <details class="checkout-recovery mint-payment" id="mint-payment-recovery" hidden>
@@ -445,7 +445,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
             <label>Transaction hash<input id="mint-payment-hash" type="text" maxlength="66" autocomplete="off"></label>
             <button class="outline-button" id="mint-payment-check" type="button">Check payment</button>
           </details>
-          <a class="mint-secondary" href="#waitlist">View waitlist</a>
+          <a class="mint-secondary" href="#waitlist" lang="zh-Hans">查看候补名单</a>
         </div>
       </div>
       <section class="panda-gallery" aria-labelledby="gallery-heading">
@@ -1295,7 +1295,7 @@ const MINT_CONFIG = {
         return;
       }
       reviewedPayment = {key,plan,expires:Date.now()+60000};
-      $m("collection-review-total").textContent = plan.amount + " on " + plan.network;
+      $m("collection-review-total").textContent = "付款金额：" + plan.amount + "（" + plan.network + " 网络）";
       paymentReview.hidden = false;
       expiryTimer = setTimeout(() => { clearPaymentReview(); queueQuote(); }, 60000);
       say("");
