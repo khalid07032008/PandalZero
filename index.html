@@ -467,6 +467,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
       </section>
       <section class="swap-card" style="margin-top:24px" aria-labelledby="collection-information-heading">
         <h2 id="collection-information-heading">Information</h2>
+        <p id="collection-information-price" hidden></p>
         <dl>
           <dt>Collection</dt>
           <dd>PandalZero · 3,333 pixel pandas</dd>
@@ -1114,6 +1115,7 @@ const MINT_CONFIG = {
     clearTimeout(expiryTimer);
     reviewedPayment = undefined;
     paymentReview.hidden = true;
+    $m("collection-information-price").hidden = true;
   }
 
   const say = (t) => { status.textContent = t; };
@@ -1311,6 +1313,9 @@ const MINT_CONFIG = {
       $m("collection-review-total").textContent = "付款金额：" + plan.amount + "（" +
         chineseAmount.replace(/ USDC$/, " USDC 美元稳定币") + "，" + plan.network + " 网络）";
       paymentReview.hidden = false;
+      const informationPrice = $m("collection-information-price");
+      informationPrice.textContent = "Payment amount: " + plan.amount + " on " + plan.network + ".";
+      informationPrice.hidden = false;
       expiryTimer = setTimeout(() => { clearPaymentReview(); queueQuote(); }, 60000);
       say("");
     } catch (error) {
