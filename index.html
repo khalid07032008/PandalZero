@@ -1054,20 +1054,20 @@ $("swap-form").addEventListener("submit", (event) => {
    ===================================================================== */
 const MINT_CONFIG = {
   /* ---- WHERE THE MONEY GOES ---- */
-  payTo: "",              // <-- YOUR wallet address that receives the payments, e.g. "0xAbC...123"
+  payTo: "0x5f395cabbebe9d65dc848111154f68173f8d36f2",              // <-- YOUR wallet address that receives the payments, e.g. "0xAbC...123"
   chainId: 8453,          // 8453 Base | 1 Ethereum | 42161 Arbitrum | 10 Optimism | 137 Polygon | 56 BNB | 43114 Avalanche
   chainName: "Base",
   rpcUrl: "",             // optional (leave empty)
 
   /* ---- PRICE PER PANDA ---- */
-  payToken: "native",     // "native" = ETH on that chain, or paste a token address (e.g. USDC)
-  paySymbol: "ETH",       // label shown on the button (ETH, USDC, ...)
-  payDecimals: 18,        // 18 for ETH, 6 for USDC
-  unitPrice: "0.001",     // price of ONE panda, in normal units (0.001 ETH, or "5" for 5 USDC)
+  payToken: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",     // "native" = ETH on that chain, or paste a token address (e.g. USDC)
+  paySymbol: "USDC",       // label shown on the button (ETH, USDC, ...)
+  payDecimals: 6,        // 18 for ETH, 6 for USDC
+  unitPrice: "1",     // price of ONE panda, in normal units (0.001 ETH, or "5" for 5 USDC)
   /* USDC on Base: payToken "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", paySymbol "USDC", payDecimals 6 */
 
   maxSupply: 3333,
-  deliveryNote: "After your payment confirms, your pandas are sent to the wallet you paid from.",
+  deliveryNote: "This payment supports the collection. It does not mint or reserve an NFT.",
 
   /* ---- OPTIONAL: on-chain contract mint (leave empty if you have no contract) ---- */
   contract: "",
@@ -1111,7 +1111,7 @@ const MINT_CONFIG = {
     const q = qty();
     quoteBtn.disabled = !q;
     if (!q) { quoteBtn.textContent = "Enter a quantity"; return; }
-    quoteBtn.textContent = payMode ? "Pay " + fmt(unitRaw() * BigInt(q)) + " " + C.paySymbol + " for " + q : "Mint " + q;
+    quoteBtn.textContent = payMode ? "Pay " + fmt(unitRaw() * BigInt(q)) + " " + C.paySymbol + " on " + C.chainName : "Mint " + q;
   }
 
   function showSupply() {
@@ -1172,8 +1172,9 @@ const MINT_CONFIG = {
       const raw = browserWallet.provider;
       say("Check your wallet…");
       await ensureChain(raw);
+      if (Number(await raw.request({ method: "eth_chainId" })) !== C.chainId) throw new Error("Select " + C.chainName + " in your wallet.");
       const bp = new E.BrowserProvider(raw);
-      const signer = await bp.getSigner();
+      const signer = await bp.getSigner(browserWallet.address);
       let tx;
       if (payMode) {
         const total = unitRaw() * BigInt(q);
@@ -1194,7 +1195,8 @@ const MINT_CONFIG = {
       say("Payment sent. Waiting for confirmation…");
       await tx.wait();
       const base = EXPLORER[C.chainId];
-      say((payMode ? "Payment confirmed for " : "Minted ") + q + (q === 1 ? " panda." : " pandas.") + (base ? " Receipt: " + base + "/tx/" + tx.hash : " Tx: " + tx.hash) + (payMode ? " Keep this hash." : ""));
+      const outcome = payMode ? "Collection payment confirmed." : "Minted " + q + (q === 1 ? " panda." : " pandas.");
+      say(outcome + (base ? " Receipt: " + base + "/tx/" + tx.hash : " Tx: " + tx.hash));
       await readSupply();
     } catch (e) {
       say(friendly(e));
@@ -1215,6 +1217,7 @@ const MINT_CONFIG = {
     say("Not configured yet: add your wallet address (payTo) in MINT_CONFIG, at the end of the file.");
     noteEl.textContent = "No payment address set.";
   } else if (payMode) {
+    $m("mint-heading").textContent = "PandalZero collection";
     stateEl.textContent = "Payments open";
     supplyEl.textContent = C.maxSupply.toLocaleString("en-US") + " total";
     noteEl.textContent = C.deliveryNote;
