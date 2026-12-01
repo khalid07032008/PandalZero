@@ -1093,6 +1093,7 @@ const MINT_CONFIG = {
   const payMode = !contractMode && isAddr(C.payTo);
   const configured = contractMode || payMode;
   let busy = false, minted = null;
+  let reviewedPayment;
 
   const say = (t) => { status.textContent = t; };
   const connected = () => typeof browserWallet !== "undefined" && browserWallet && browserWallet.address;
@@ -1111,7 +1112,7 @@ const MINT_CONFIG = {
     const q = qty();
     quoteBtn.disabled = !q;
     if (!q) { quoteBtn.textContent = "Enter a quantity"; return; }
-    quoteBtn.textContent = payMode ? "Pay" : "Mint " + q;
+    quoteBtn.textContent = payMode ? (reviewedPayment ? "Continue to wallet" : "Pay") : "Mint " + q;
   }
 
   function showSupply() {
@@ -1210,15 +1211,28 @@ const MINT_CONFIG = {
     if (payMode) {
       const q = qty();
       if (!q || busy) return;
-      const total = fmt(unitRaw() * BigInt(q)) + " " + C.paySymbol;
-      if (!window.confirm("Review collection payment\n\nTotal: " + total + " on " + C.chainName + ", plus network fees.\n" + C.deliveryNote + "\n\nContinue to your wallet?")) return;
-      if (qty() !== q) return;
+      const key = q + ":" + browserWallet.address.toLowerCase();
+      if (reviewedPayment !== key) {
+        reviewedPayment = key;
+        const total = fmt(unitRaw() * BigInt(q)) + " " + C.paySymbol;
+        say("Total: " + total + " on " + C.chainName + ", plus network fees.");
+        paint();
+        return;
+      }
+      reviewedPayment = undefined;
     }
     run();
   });
-  window.addEventListener("pandalzero:wallet-change", () => { if (!busy) say(connected() ? "Wallet connected." : "Connect a wallet to pay."); paint(); });
+  window.addEventListener("pandalzero:wallet-change", () => {
+    if (reviewedPayment && !reviewedPayment.endsWith(":" + browserWallet?.address.toLowerCase())) reviewedPayment = undefined;
+    if (!busy && !reviewedPayment) say(connected() ? "Wallet connected." : "Connect a wallet to pay.");
+    paint();
+  });
   window.addEventListener("pandalzero:network-change", paint);
-  window.addEventListener("pandalzero:mint-quantity-change", paint);
+  window.addEventListener("pandalzero:mint-quantity-change", () => {
+    if (reviewedPayment) { reviewedPayment = undefined; say(""); }
+    paint();
+  });
 
   if (!configured) {
     say("Not configured yet: add your wallet address (payTo) in MINT_CONFIG, at the end of the file.");
