@@ -1295,7 +1295,7 @@ const MINT_CONFIG = {
         return;
       }
       reviewedPayment = {key,plan,expires:Date.now()+60000};
-      $m("collection-review-total").textContent = "付款金额：" + plan.amount + "（" + plan.network + " 网络）";
+      $m("collection-review-total").textContent = "付款金额：" + plan.amount.replace(/ USDC$/, " USDC（美元稳定币）") + "（" + plan.network + " 网络）";
       paymentReview.hidden = false;
       expiryTimer = setTimeout(() => { clearPaymentReview(); queueQuote(); }, 60000);
       say("");
