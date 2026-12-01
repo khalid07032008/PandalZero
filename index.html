@@ -406,12 +406,12 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
         <div class="mint-panel">
           <header class="mint-panel-header">
             <h1 id="mint-heading" tabindex="-1">Free Mint<span>.</span></h1>
-            <span class="mint-state">Mint closed</span>
+            <span class="mint-state">Loading</span>
           </header>
           <div class="mint-supply" aria-label="Collection supply">
             <div class="mint-supply-line"><span>Minted</span><strong>— / 3,333</strong></div>
             <div class="mint-progress-track" aria-hidden="true"></div>
-            <p>The on-chain mint count is unavailable.</p>
+            <p>Reading the mint count…</p>
           </div>
           <form class="mint-payment" id="mint-payment-form" aria-labelledby="mint-payment-heading">
             <h2 id="mint-payment-heading">Collection payment</h2>
@@ -436,7 +436,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
             </fieldset>
             <button class="primary-button" id="mint-quote-button" type="submit" disabled>Connect Wallet</button>
             <button class="primary-button" id="mint-pay-button" type="button" hidden>Pay with wallet</button>
-            <p class="checkout-help" id="mint-payment-status" role="status">Open the local checkout to make a payment.</p>
+            <p class="checkout-help" id="mint-payment-status" role="status">Connect a wallet to mint.</p>
           </form>
           <details class="checkout-recovery mint-payment" id="mint-payment-recovery" hidden>
             <summary>Check a previous payment</summary>
@@ -1046,6 +1046,152 @@ $("swap-form").addEventListener("submit", (event) => {
   showStatus("Demo swap complete.", "success");
 });
 
+</script>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script>
+/* =====================================================================
+   MINT SETTINGS  (edit ONLY this block)
+   ===================================================================== */
+const MINT_CONFIG = {
+  contract: "",          // <-- paste the NFT contract address here, e.g. "0xAbC...123"
+  chainId: 8453,         // 8453 Base | 1 Ethereum | 42161 Arbitrum | 10 Optimism | 137 Polygon | 56 BNB | 43114 Avalanche
+  chainName: "Base",
+  rpcUrl: "",            // optional: your own RPC URL (leave empty to use the public one)
+  maxSupply: 3333,
+  // Function names as they exist in YOUR contract:
+  abi: [
+    "function totalSupply() view returns (uint256)",
+    "function mint(uint256 quantity) payable"
+  ],
+  supplyFn: "totalSupply",
+  mintFn: "mint",
+  mintArgs: ["quantity"], // use ["to","quantity"] if your function is mint(address to, uint256 quantity)
+  priceFn: "",           // e.g. "mintPrice" if the contract exposes the price (read-only function)
+  priceWei: "0"          // price PER NFT in wei, used when priceFn is empty ("0" = free mint)
+};
+</script>
+<script>
+(() => {
+  const C = MINT_CONFIG, E = window.ethers;
+  const RPC = {8453:"https://mainnet.base.org",1:"https://ethereum-rpc.publicnode.com",42161:"https://arb1.arbitrum.io/rpc",10:"https://mainnet.optimism.io",56:"https://bsc-dataseed.binance.org",137:"https://polygon-bor-rpc.publicnode.com",43114:"https://api.avax.network/ext/bc/C/rpc"};
+  const EXPLORER = {8453:"https://basescan.org",1:"https://etherscan.io",42161:"https://arbiscan.io",10:"https://optimistic.etherscan.io",56:"https://bscscan.com",137:"https://polygonscan.com",43114:"https://snowtrace.io"};
+  const NATIVE = {137:{name:"POL",symbol:"POL",decimals:18},56:{name:"BNB",symbol:"BNB",decimals:18},43114:{name:"AVAX",symbol:"AVAX",decimals:18}};
+  const $m = (id) => document.getElementById(id);
+  const stateEl = document.querySelector(".mint-state");
+  const supplyEl = document.querySelector(".mint-supply-line strong");
+  const noteEl = document.querySelector(".mint-supply p");
+  const track = document.querySelector(".mint-progress-track");
+  const quoteBtn = $m("mint-quote-button"), payBtn = $m("mint-pay-button");
+  const status = $m("mint-payment-status"), form = $m("mint-payment-form"), qtyInput = $m("mint-quantity");
+  const configured = /^0x[0-9a-fA-F]{40}$/.test(C.contract || "");
+  let busy = false, minted = null;
+
+  const say = (t) => { status.textContent = t; };
+  const connected = () => typeof browserWallet !== "undefined" && browserWallet && browserWallet.address;
+  const qty = () => { const n = qtyInput.valueAsNumber; return Number.isSafeInteger(n) && n >= 1 ? n : 0; };
+  const hex = (n) => "0x" + BigInt(n).toString(16);
+
+  function paint() {
+    payBtn.hidden = true;
+    if (!E) { quoteBtn.disabled = true; quoteBtn.textContent = "Mint unavailable"; say("Could not load the wallet library. Check your connection and reload."); return; }
+    if (!configured) { stateEl.textContent = "Setup needed"; quoteBtn.disabled = true; quoteBtn.textContent = "Mint not configured"; return; }
+    if (busy) { quoteBtn.disabled = true; return; }
+    const soldOut = minted !== null && minted >= C.maxSupply;
+    if (soldOut) { quoteBtn.disabled = true; quoteBtn.textContent = "Sold out"; return; }
+    if (!connected()) { quoteBtn.disabled = false; quoteBtn.textContent = "Connect Wallet"; return; }
+    const q = qty();
+    quoteBtn.disabled = !q;
+    quoteBtn.textContent = q ? "Mint " + q : "Enter a quantity";
+  }
+
+  function showSupply() {
+    if (minted === null) return;
+    const pct = Math.min(100, minted / C.maxSupply * 100);
+    supplyEl.textContent = minted.toLocaleString("en-US") + " / " + C.maxSupply.toLocaleString("en-US");
+    track.style.background = "linear-gradient(90deg,#241a33 " + pct + "%,var(--mint-line) " + pct + "%)";
+    const out = minted >= C.maxSupply;
+    stateEl.textContent = out ? "Sold out" : "Mint live";
+    noteEl.textContent = out ? "All " + C.maxSupply.toLocaleString("en-US") + " are minted." : (C.maxSupply - minted).toLocaleString("en-US") + " left.";
+  }
+
+  async function readSupply() {
+    if (!E || !configured) return;
+    try {
+      const provider = new E.JsonRpcProvider(C.rpcUrl || RPC[C.chainId], C.chainId, { staticNetwork: true });
+      const ct = new E.Contract(C.contract, C.abi, provider);
+      minted = Number(await ct[C.supplyFn]());
+      showSupply();
+    } catch (e) {
+      stateEl.textContent = "Offline";
+      noteEl.textContent = "The mint count could not be read from the network.";
+    }
+    paint();
+  }
+
+  async function ensureChain(provider) {
+    const current = Number(await provider.request({ method: "eth_chainId" }));
+    if (current === C.chainId) return;
+    try {
+      await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex(C.chainId) }] });
+    } catch (e) {
+      if (e && (e.code === 4902 || (e.data && e.data.originalError && e.data.originalError.code === 4902))) {
+        await provider.request({ method: "wallet_addEthereumChain", params: [{
+          chainId: hex(C.chainId), chainName: C.chainName,
+          rpcUrls: [C.rpcUrl || RPC[C.chainId]],
+          nativeCurrency: NATIVE[C.chainId] || { name: "Ether", symbol: "ETH", decimals: 18 },
+          blockExplorerUrls: EXPLORER[C.chainId] ? [EXPLORER[C.chainId]] : []
+        }] });
+      } else throw e;
+    }
+  }
+
+  function friendly(e) {
+    const m = String((e && (e.shortMessage || e.reason || e.message)) || e);
+    if (e && (e.code === 4001 || e.code === "ACTION_REJECTED" || /user rejected|denied/i.test(m))) return "You cancelled the request in your wallet.";
+    if (/insufficient funds/i.test(m)) return "Not enough balance to cover the mint and the network fee.";
+    if (/sold out|max supply|exceed/i.test(m)) return "The mint rejected this quantity (sold out or over the limit).";
+    if (/closed|not active|paused|not started/i.test(m)) return "The mint is not open right now.";
+    return "The transaction failed: " + m.slice(0, 140);
+  }
+
+  async function mint() {
+    const q = qty();
+    if (!q || busy) return;
+    busy = true; paint();
+    try {
+      const raw = browserWallet.provider;
+      say("Check your wallet…");
+      await ensureChain(raw);
+      const bp = new E.BrowserProvider(raw);
+      const signer = await bp.getSigner();
+      const ct = new E.Contract(C.contract, C.abi, signer);
+      const unit = C.priceFn ? await ct[C.priceFn]() : BigInt(C.priceWei || "0");
+      const args = C.mintArgs.map((a) => a === "quantity" ? BigInt(q) : a === "to" ? browserWallet.address : a);
+      say("Confirm the transaction in your wallet…");
+      const tx = await ct[C.mintFn](...args, { value: unit * BigInt(q) });
+      say("Mint sent. Waiting for confirmation…");
+      await tx.wait();
+      const base = EXPLORER[C.chainId];
+      say("Minted " + q + (q === 1 ? " panda." : " pandas.") + (base ? " View: " + base + "/tx/" + tx.hash : ""));
+      await readSupply();
+    } catch (e) {
+      say(friendly(e));
+    } finally { busy = false; paint(); }
+  }
+
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (!E || !configured) return;
+    if (!connected()) { $m("wallet-button").click(); return; }
+    mint();
+  });
+  window.addEventListener("pandalzero:wallet-change", () => { if (!busy) say(connected() ? "Wallet connected." : "Connect a wallet to mint."); paint(); });
+  window.addEventListener("pandalzero:network-change", paint);
+  window.addEventListener("pandalzero:mint-quantity-change", paint);
+
+  if (!configured) { say("Mint is not configured yet: add the contract address in MINT_CONFIG (top of the last script)."); noteEl.textContent = "No contract address set."; }
+  paint(); readSupply(); setInterval(readSupply, 20000);
+})();
 </script>
 </body>
 </html>
