@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/zero/:action(config|rate|chains|tokens|balance|quote|verify)", "destination": "/api/zero-handler?operation=:action" }
+  ],
+  "functions": { "api/zero-handler.js": { "maxDuration": 30 } }
+}
