@@ -411,7 +411,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
           <div class="mint-supply" aria-label="Collection supply">
             <div class="mint-supply-line"><span>Minted</span><strong>— / 3,333</strong></div>
             <div class="mint-progress-track" aria-hidden="true"></div>
-            <p>Reading the mint count…</p>
+            <p>Reading the mint status…</p>
           </div>
           <form class="mint-payment" id="mint-payment-form" aria-labelledby="mint-payment-heading">
             <h2 id="mint-payment-heading">Collection payment</h2>
@@ -436,7 +436,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
             </fieldset>
             <button class="primary-button" id="mint-quote-button" type="submit" disabled>Connect Wallet</button>
             <button class="primary-button" id="mint-pay-button" type="button" hidden>Pay with wallet</button>
-            <p class="checkout-help" id="mint-payment-status" role="status">Connect a wallet to mint.</p>
+            <p class="checkout-help" id="mint-payment-status" role="status">Connect a wallet to pay.</p>
           </form>
           <details class="checkout-recovery mint-payment" id="mint-payment-recovery" hidden>
             <summary>Check a previous payment</summary>
@@ -1050,24 +1050,29 @@ $("swap-form").addEventListener("submit", (event) => {
 <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
 <script>
 /* =====================================================================
-   MINT SETTINGS  (edit ONLY this block)
+   PAYMENT SETTINGS  (edit ONLY this block, then upload the file)
    ===================================================================== */
 const MINT_CONFIG = {
-  contract: "",          // <-- paste the NFT contract address here, e.g. "0xAbC...123"
-  chainId: 8453,         // 8453 Base | 1 Ethereum | 42161 Arbitrum | 10 Optimism | 137 Polygon | 56 BNB | 43114 Avalanche
+  /* ---- WHERE THE MONEY GOES ---- */
+  payTo: "",              // <-- YOUR wallet address that receives the payments, e.g. "0xAbC...123"
+  chainId: 8453,          // 8453 Base | 1 Ethereum | 42161 Arbitrum | 10 Optimism | 137 Polygon | 56 BNB | 43114 Avalanche
   chainName: "Base",
-  rpcUrl: "",            // optional: your own RPC URL (leave empty to use the public one)
+  rpcUrl: "",             // optional (leave empty)
+
+  /* ---- PRICE PER PANDA ---- */
+  payToken: "native",     // "native" = ETH on that chain, or paste a token address (e.g. USDC)
+  paySymbol: "ETH",       // label shown on the button (ETH, USDC, ...)
+  payDecimals: 18,        // 18 for ETH, 6 for USDC
+  unitPrice: "0.001",     // price of ONE panda, in normal units (0.001 ETH, or "5" for 5 USDC)
+  /* USDC on Base: payToken "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", paySymbol "USDC", payDecimals 6 */
+
   maxSupply: 3333,
-  // Function names as they exist in YOUR contract:
-  abi: [
-    "function totalSupply() view returns (uint256)",
-    "function mint(uint256 quantity) payable"
-  ],
-  supplyFn: "totalSupply",
-  mintFn: "mint",
-  mintArgs: ["quantity"], // use ["to","quantity"] if your function is mint(address to, uint256 quantity)
-  priceFn: "",           // e.g. "mintPrice" if the contract exposes the price (read-only function)
-  priceWei: "0"          // price PER NFT in wei, used when priceFn is empty ("0" = free mint)
+  deliveryNote: "After your payment confirms, your pandas are sent to the wallet you paid from.",
+
+  /* ---- OPTIONAL: on-chain contract mint (leave empty if you have no contract) ---- */
+  contract: "",
+  abi: ["function totalSupply() view returns (uint256)", "function mint(uint256 quantity) payable"],
+  supplyFn: "totalSupply", mintFn: "mint", mintArgs: ["quantity"], priceFn: "", priceWei: "0"
 };
 </script>
 <script>
@@ -1083,25 +1088,30 @@ const MINT_CONFIG = {
   const track = document.querySelector(".mint-progress-track");
   const quoteBtn = $m("mint-quote-button"), payBtn = $m("mint-pay-button");
   const status = $m("mint-payment-status"), form = $m("mint-payment-form"), qtyInput = $m("mint-quantity");
-  const configured = /^0x[0-9a-fA-F]{40}$/.test(C.contract || "");
+  const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a || "");
+  const contractMode = isAddr(C.contract);
+  const payMode = !contractMode && isAddr(C.payTo);
+  const configured = contractMode || payMode;
   let busy = false, minted = null;
 
   const say = (t) => { status.textContent = t; };
   const connected = () => typeof browserWallet !== "undefined" && browserWallet && browserWallet.address;
-  const qty = () => { const n = qtyInput.valueAsNumber; return Number.isSafeInteger(n) && n >= 1 ? n : 0; };
+  const qty = () => { const n = qtyInput.valueAsNumber; return Number.isSafeInteger(n) && n >= 1 && n <= C.maxSupply ? n : 0; };
   const hex = (n) => "0x" + BigInt(n).toString(16);
+  const unitRaw = () => E.parseUnits(String(C.unitPrice), C.payDecimals);
+  const fmt = (raw) => { const s = E.formatUnits(raw, C.payDecimals); return s.includes(".") ? s.replace(/0+$/,"").replace(/\.$/,"") : s; };
 
   function paint() {
     payBtn.hidden = true;
-    if (!E) { quoteBtn.disabled = true; quoteBtn.textContent = "Mint unavailable"; say("Could not load the wallet library. Check your connection and reload."); return; }
-    if (!configured) { stateEl.textContent = "Setup needed"; quoteBtn.disabled = true; quoteBtn.textContent = "Mint not configured"; return; }
+    if (!E) { quoteBtn.disabled = true; quoteBtn.textContent = "Payment unavailable"; say("Could not load the wallet library. Check your connection and reload."); return; }
+    if (!configured) { stateEl.textContent = "Setup needed"; quoteBtn.disabled = true; quoteBtn.textContent = "Payment not configured"; return; }
     if (busy) { quoteBtn.disabled = true; return; }
-    const soldOut = minted !== null && minted >= C.maxSupply;
-    if (soldOut) { quoteBtn.disabled = true; quoteBtn.textContent = "Sold out"; return; }
+    if (contractMode && minted !== null && minted >= C.maxSupply) { quoteBtn.disabled = true; quoteBtn.textContent = "Sold out"; return; }
     if (!connected()) { quoteBtn.disabled = false; quoteBtn.textContent = "Connect Wallet"; return; }
     const q = qty();
     quoteBtn.disabled = !q;
-    quoteBtn.textContent = q ? "Mint " + q : "Enter a quantity";
+    if (!q) { quoteBtn.textContent = "Enter a quantity"; return; }
+    quoteBtn.textContent = payMode ? "Pay " + fmt(unitRaw() * BigInt(q)) + " " + C.paySymbol + " for " + q : "Mint " + q;
   }
 
   function showSupply() {
@@ -1115,7 +1125,7 @@ const MINT_CONFIG = {
   }
 
   async function readSupply() {
-    if (!E || !configured) return;
+    if (!E || !contractMode) return;
     try {
       const provider = new E.JsonRpcProvider(C.rpcUrl || RPC[C.chainId], C.chainId, { staticNetwork: true });
       const ct = new E.Contract(C.contract, C.abi, provider);
@@ -1148,13 +1158,13 @@ const MINT_CONFIG = {
   function friendly(e) {
     const m = String((e && (e.shortMessage || e.reason || e.message)) || e);
     if (e && (e.code === 4001 || e.code === "ACTION_REJECTED" || /user rejected|denied/i.test(m))) return "You cancelled the request in your wallet.";
-    if (/insufficient funds/i.test(m)) return "Not enough balance to cover the mint and the network fee.";
+    if (/insufficient funds|exceeds balance|transfer amount exceeds/i.test(m)) return "Not enough balance to cover the payment and the network fee.";
     if (/sold out|max supply|exceed/i.test(m)) return "The mint rejected this quantity (sold out or over the limit).";
     if (/closed|not active|paused|not started/i.test(m)) return "The mint is not open right now.";
     return "The transaction failed: " + m.slice(0, 140);
   }
 
-  async function mint() {
+  async function run() {
     const q = qty();
     if (!q || busy) return;
     busy = true; paint();
@@ -1164,15 +1174,27 @@ const MINT_CONFIG = {
       await ensureChain(raw);
       const bp = new E.BrowserProvider(raw);
       const signer = await bp.getSigner();
-      const ct = new E.Contract(C.contract, C.abi, signer);
-      const unit = C.priceFn ? await ct[C.priceFn]() : BigInt(C.priceWei || "0");
-      const args = C.mintArgs.map((a) => a === "quantity" ? BigInt(q) : a === "to" ? browserWallet.address : a);
-      say("Confirm the transaction in your wallet…");
-      const tx = await ct[C.mintFn](...args, { value: unit * BigInt(q) });
-      say("Mint sent. Waiting for confirmation…");
+      let tx;
+      if (payMode) {
+        const total = unitRaw() * BigInt(q);
+        say("Confirm the payment in your wallet…");
+        if (!C.payToken || C.payToken === "native") {
+          tx = await signer.sendTransaction({ to: C.payTo, value: total, data: E.hexlify(E.toUtf8Bytes("pandalzero:mint:" + q)) });
+        } else {
+          const t = new E.Contract(C.payToken, ["function transfer(address to, uint256 amount) returns (bool)"], signer);
+          tx = await t.transfer(C.payTo, total);
+        }
+      } else {
+        const ct = new E.Contract(C.contract, C.abi, signer);
+        const unit = C.priceFn ? await ct[C.priceFn]() : BigInt(C.priceWei || "0");
+        const args = C.mintArgs.map((a) => a === "quantity" ? BigInt(q) : a === "to" ? browserWallet.address : a);
+        say("Confirm the transaction in your wallet…");
+        tx = await ct[C.mintFn](...args, { value: unit * BigInt(q) });
+      }
+      say("Payment sent. Waiting for confirmation…");
       await tx.wait();
       const base = EXPLORER[C.chainId];
-      say("Minted " + q + (q === 1 ? " panda." : " pandas.") + (base ? " View: " + base + "/tx/" + tx.hash : ""));
+      say((payMode ? "Payment confirmed for " : "Minted ") + q + (q === 1 ? " panda." : " pandas.") + (base ? " Receipt: " + base + "/tx/" + tx.hash : " Tx: " + tx.hash) + (payMode ? " Keep this hash." : ""));
       await readSupply();
     } catch (e) {
       say(friendly(e));
@@ -1183,13 +1205,21 @@ const MINT_CONFIG = {
     ev.preventDefault();
     if (!E || !configured) return;
     if (!connected()) { $m("wallet-button").click(); return; }
-    mint();
+    run();
   });
-  window.addEventListener("pandalzero:wallet-change", () => { if (!busy) say(connected() ? "Wallet connected." : "Connect a wallet to mint."); paint(); });
+  window.addEventListener("pandalzero:wallet-change", () => { if (!busy) say(connected() ? "Wallet connected." : "Connect a wallet to pay."); paint(); });
   window.addEventListener("pandalzero:network-change", paint);
   window.addEventListener("pandalzero:mint-quantity-change", paint);
 
-  if (!configured) { say("Mint is not configured yet: add the contract address in MINT_CONFIG (top of the last script)."); noteEl.textContent = "No contract address set."; }
+  if (!configured) {
+    say("Not configured yet: add your wallet address (payTo) in MINT_CONFIG, at the end of the file.");
+    noteEl.textContent = "No payment address set.";
+  } else if (payMode) {
+    stateEl.textContent = "Payments open";
+    supplyEl.textContent = C.maxSupply.toLocaleString("en-US") + " total";
+    noteEl.textContent = C.deliveryNote;
+    say("Connect a wallet to pay.");
+  }
   paint(); readSupply(); setInterval(readSupply, 20000);
 })();
 </script>
