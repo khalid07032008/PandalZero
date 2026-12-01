@@ -1310,10 +1310,10 @@ const MINT_CONFIG = {
       reviewedPayment = {key,plan,expires:Date.now()+60000};
       const displayAmount = plan.amount.replace(/^[\d.]+/, number =>
         number.replace(/[\d.]/g, char => char === "." ? "٫" : "٠١٢٣٤٥٦٧٨٩"[Number(char)]));
-      $m("collection-review-total").textContent = "Payment amount: " + displayAmount + " (" + plan.amount + ") on " + plan.network;
+      $m("collection-review-total").textContent = "Payment amount: " + displayAmount + " on " + plan.network;
       paymentReview.hidden = false;
       const informationPrice = $m("collection-information-price");
-      informationPrice.textContent = "Payment amount: " + plan.amount + " on " + plan.network + ".";
+      informationPrice.textContent = "Payment amount: " + displayAmount + " on " + plan.network + ".";
       informationPrice.hidden = false;
       expiryTimer = setTimeout(() => { clearPaymentReview(); queueQuote(); }, 60000);
       say("");
