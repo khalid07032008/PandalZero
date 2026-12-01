@@ -315,10 +315,10 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
       <div class="swap-layout">
         <div class="intro">
           <p class="network-label"><span class="zero-mark" aria-hidden="true">P</span> PROJECT TOKEN</p>
-          <h1 id="swap-heading" tabindex="-1">Swap <span>payment.</span></h1>
-          <p class="intro-copy" id="swap-demo-intro" hidden>Demo rate of <strong id="swap-unit-price">$1.20</strong> per Zero point.</p>
+          <h1 id="swap-heading" tabindex="-1">Swap into <span>Zero.</span></h1>
+          <p class="intro-copy" id="swap-demo-intro">Demo rate of <strong id="swap-unit-price">$1.20</strong> per Zero point.</p>
         </div>
-        <form class="swap-card" id="swap-form" hidden novalidate aria-labelledby="form-heading">
+        <form class="swap-card" id="swap-form" novalidate aria-labelledby="form-heading">
           <div class="card-heading">
             <div><h2 id="form-heading">Buy Zero</h2><p>Choose how you want to pay.</p></div>
             <button class="icon-button" id="route-info" type="button" aria-label="About this preview">i</button>
@@ -345,16 +345,41 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
           <p class="provider-note" id="demo-payment-note">Preview mode · no real transactions</p>
           <a class="mint-secondary" id="demo-live-link" href="http://127.0.0.1:8769/" hidden>Open local payment checkout</a>
         </form>
-        <section id="live-checkout" class="swap-card checkout" aria-labelledby="direct-swap-heading">
-          <div class="card-heading"><div><h2 id="direct-swap-heading">Direct payment</h2><p>Send USDC on Base to PandalZero. This payment does not issue Zero points or NFTs.</p></div></div>
-          <form id="direct-swap-form">
-            <label for="direct-swap-amount">Amount in USDC on Base</label>
-            <input id="direct-swap-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="0.00" required>
-            <p>Network fees apply.</p>
-            <button class="primary-button" id="direct-swap-submit" type="submit">Connect Wallet</button>
-            <p class="checkout-help" id="direct-swap-status" role="status"></p>
-            <a class="outline-button" id="direct-swap-receipt" target="_blank" rel="noopener noreferrer" hidden>View on BaseScan</a>
+        <section id="live-checkout" class="swap-card checkout" aria-labelledby="checkout-heading" hidden>
+          <div class="card-heading"><div><h2 id="checkout-heading">Get Zero points</h2><p>Pay with your wallet. The receiving currency is USDC on Base.</p></div></div>
+          <form id="checkout-form" novalidate>
+            <div class="bridge-source-head">
+              <span class="bridge-label">Pay from</span>
+              <label class="bridge-network-menu"><span class="sr-only">Pay from</span><select id="checkout-chain"></select></label>
+            </div>
+            <div class="bridge-network-grid" id="checkout-network-grid" role="group" aria-label="Popular source networks"></div>
+            <div class="asset-box bridge-amount">
+              <label for="checkout-amount" class="bridge-label">Amount to send</label>
+              <div class="bridge-amount-row">
+                <input id="checkout-amount" type="text" inputmode="decimal" maxlength="48" placeholder="0.00" autocomplete="off">
+                <label class="bridge-token-menu"><span class="sr-only">Payment token</span><select id="checkout-token"></select></label>
+              </div>
+            </div>
+            <div class="bridge-balance-line"><span id="checkout-source-balance" role="status">Balance —</span><button id="checkout-max" type="button" class="bridge-max" disabled>MAX</button></div>
+            <button id="checkout-switch-network" class="outline-button bridge-switch-network" type="button" hidden>Switch wallet network</button>
+            <div class="direction" aria-hidden="true"><span></span></div>
+            <div class="bridge-destination">
+              <div><span class="bridge-label">To</span><strong>PandalZero · Zero</strong></div>
+              <div class="bridge-destination-result"><span class="bridge-label">You get about</span><div><output id="checkout-points" for="checkout-amount" aria-label="Estimated Zero points">—</output> <span>Zero</span></div></div>
+            </div>
+            <p class="checkout-help"><span id="checkout-live-rate">Loading live ZRO price…</span> The exact amount is set when your deposit confirms.</p>
+            <button id="checkout-quote" class="primary-button" type="submit" disabled>Connect Wallet</button>
           </form>
+          <button id="checkout-pay" class="primary-button" type="button" hidden>Swap</button>
+          <p id="checkout-status" class="checkout-help" role="status">Connect a browser wallet to request a quote.</p>
+          <button id="checkout-retry" class="outline-button" type="button" hidden>Retry payment connection</button>
+          <p id="checkout-balance" class="checkout-balance" hidden></p>
+          <details class="checkout-recovery">
+            <summary>Already sent? Check your transaction</summary>
+            <label>Checkout reference<input id="checkout-reference" type="text" maxlength="36" autocomplete="off"></label>
+            <label>Transaction hash<input id="checkout-hash" type="text" maxlength="66" autocomplete="off"></label>
+            <button id="checkout-check" class="outline-button" type="button">Check payment</button>
+          </details>
         </section>
         <figure class="art-panel">
           <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAWCAIAAABL1vtsAAAAlElEQVR4nN3TwQmAMAwF0K6QCczdYdzHEdzMmydXEU8RGiihjb9VQcRPDqLNo4Y27PP6sMIvCYrBDeWaYL9xDFDcNT4Bgoi0yQ0G/YgSuD8pp7No6S8Vh2BmEclEIhIRZn6R0Fgie1khNBKj89fnC7OwhM0dwp6oJqJUxq5Pddbv3NSW01m57EQ0DQuoClHtd5VvEActnh3zLPGa6gAAAABJRU5ErkJggg==" width="22" height="22" alt="Featured pixel panda from the PandalZero collection" fetchpriority="high">
@@ -1344,63 +1369,6 @@ const MINT_CONFIG = {
     noteEl.hidden = true;
     say("Connect a wallet to pay.");
   }
-  const swapForm = $m("direct-swap-form");
-  const swapAmount = $m("direct-swap-amount");
-  const swapSubmit = $m("direct-swap-submit");
-  const swapStatus = $m("direct-swap-status");
-  const swapReceipt = $m("direct-swap-receipt");
-  let swapBusy = false;
-  function readSwapAmount() {
-    const value = swapAmount.value.trim();
-    if (!/^\d+(?:\.\d{1,6})?$/.test(value)) return 0n;
-    return E.parseUnits(value, 6);
-  }
-  function paintSwap() {
-    swapSubmit.disabled = swapBusy || !E || !isAddr(C.payTo);
-    swapSubmit.textContent = connected() ? "Pay USDC on Base" : "Connect Wallet";
-  }
-  swapForm.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (swapBusy || !E || !isAddr(C.payTo)) return;
-    if (!connected()) { $m("wallet-button").click(); return; }
-    const payment = readSwapAmount();
-    if (!payment) { swapStatus.textContent = "Enter a positive USDC amount with up to six decimal places."; return; }
-    const session = browserWallet;
-    const payer = session.address.toLowerCase();
-    const wallet = session.provider;
-    swapBusy = true;
-    swapAmount.disabled = true;
-    swapReceipt.hidden = true;
-    paintSwap();
-    let sent = false;
-    try {
-      swapStatus.textContent = "Preparing " + E.formatUnits(payment, 6) + " USDC on Base.";
-      await ensureChain(wallet, 8453);
-      const [chain, accounts] = await Promise.all([wallet.request({method:"eth_chainId"}),wallet.request({method:"eth_accounts"})]);
-      if (Number(chain) !== 8453 || accounts[0]?.toLowerCase() !== payer || browserWallet !== session) {
-        throw new Error("Select the original account on Base before paying.");
-      }
-      const provider = new E.BrowserProvider(wallet);
-      const signer = await provider.getSigner(payer);
-      const usdc = new E.Contract("0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",["function transfer(address,uint256) returns (bool)"],signer);
-      swapStatus.textContent = "Review and confirm the payment in your wallet.";
-      const tx = await usdc.transfer(C.payTo, payment);
-      sent = true;
-      swapReceipt.href = "https://basescan.org/tx/" + tx.hash;
-      swapReceipt.hidden = false;
-      swapStatus.textContent = "Payment submitted. Waiting for Base confirmation…";
-      const receipt = await tx.wait();
-      swapStatus.textContent = receipt?.status === 1 ? "Payment confirmed on Base." : "Payment did not confirm. Check the receipt before retrying.";
-    } catch (error) {
-      swapStatus.textContent = sent ? "Check the transaction receipt before retrying." : friendly(error);
-    } finally {
-      swapBusy = false;
-      swapAmount.disabled = false;
-      paintSwap();
-    }
-  });
-  window.addEventListener("pandalzero:wallet-change", paintSwap);
-  paintSwap();
   paint(); queueQuote(); readSupply(); setInterval(readSupply, 20000);
 })();
 </script>
