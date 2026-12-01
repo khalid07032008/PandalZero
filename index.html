@@ -490,7 +490,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
           <div>
             <strong id="waitlist-collection-name">PandalZero collection</strong>
             <span>3,333 pixel pandas</span>
-            <span>Collection payment: 1 USDC per unit on Base.</span>
+            <span>Collection payment: 1 USDC equivalent per unit. The selected currency and network appear before you confirm.</span>
             <span>Review the payment and network fee in your wallet before confirming.</span>
           </div>
         </div>
@@ -1078,7 +1078,7 @@ const MINT_CONFIG = {
 <script>
 (() => {
   const C = MINT_CONFIG, E = window.ethers;
-  const RPC = {8453:"https://mainnet.base.org",1:"https://ethereum-rpc.publicnode.com",42161:"https://arb1.arbitrum.io/rpc",10:"https://mainnet.optimism.io",56:"https://bsc-dataseed.binance.org",137:"https://polygon-bor-rpc.publicnode.com",43114:"https://api.avax.network/ext/bc/C/rpc"};
+  const RPC = {8453:"https://mainnet.base.org",1:"https://ethereum-rpc.publicnode.com",42161:"https://arb1.arbitrum.io/rpc",10:"https://mainnet.optimism.io",56:"https://bsc-rpc.publicnode.com",4663:"https://rpc.mainnet.chain.robinhood.com",137:"https://polygon-bor-rpc.publicnode.com",43114:"https://api.avax.network/ext/bc/C/rpc"};
   const EXPLORER = {8453:"https://basescan.org",1:"https://etherscan.io",42161:"https://arbiscan.io",10:"https://optimistic.etherscan.io",56:"https://bscscan.com",137:"https://polygonscan.com",43114:"https://snowtrace.io"};
   const NATIVE = {137:{name:"POL",symbol:"POL",decimals:18},56:{name:"BNB",symbol:"BNB",decimals:18},43114:{name:"AVAX",symbol:"AVAX",decimals:18}};
   const $m = (id) => document.getElementById(id);
@@ -1099,8 +1099,71 @@ const MINT_CONFIG = {
   const connected = () => typeof browserWallet !== "undefined" && browserWallet && browserWallet.address;
   const qty = () => { const n = qtyInput.valueAsNumber; return Number.isSafeInteger(n) && n >= 1 && n <= C.maxSupply ? n : 0; };
   const hex = (n) => "0x" + BigInt(n).toString(16);
-  const unitRaw = () => E.parseUnits(String(C.unitPrice), C.payDecimals);
-  const fmt = (raw) => { const s = E.formatUnits(raw, C.payDecimals); return s.includes(".") ? s.replace(/0+$/,"").replace(/\.$/,"") : s; };
+  const NETWORKS = {
+    8453: ["Base", "ethereum", "ethereum", [["USDC",6,"0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"],["USDT",6,"0xfde4c96c8593536e31f229ea8f37b2ada2699bb2"],["WETH",18,"0x4200000000000000000000000000000000000006"]]],
+    1: ["Ethereum", "ethereum", "ethereum", [["USDC",6,"0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"],["USDT",6,"0xdac17f958d2ee523a2206206994597c13d831ec7"]]],
+    42161: ["Arbitrum One", "ethereum", "arbitrum", [["USDC",6,"0xaf88d065e77c8cc2239327c5edb3a432268e5831"],["USDT0",6,"0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9"]]],
+    10: ["Optimism", "ethereum", "optimism", [["USDC",6,"0x0b2c639c533813f4aa9d7837caf62653d097ff85"]]],
+    4663: ["Robinhood Chain", "ethereum", "robinhood", []],
+    56: ["BNB Chain", "binancecoin", "bsc", [["USDT",18,"0x55d398326f99059ff775485246999027b3197955"],["USDC",18,"0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d"]]],
+    137: ["Polygon", "polygon-ecosystem-token", "polygon", [["USDC",6,"0x3c499c542cef5e3811e1192ce70d8cc03d5c3359"],["USDT",6,"0xc2132d05d31c914a87c6611c10748aeb04b58e8f"]]],
+    43114: ["Avalanche", "avalanche-2", "avax", [["USDC",6,"0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e"],["USDT",6,"0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7"]]]
+  };
+  const transfer = E ? new E.Interface(["function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)"]) : null;
+  async function rpc(chain, method, params) {
+    const res = await fetch(RPC[chain], {method:"POST", headers:{"Content-Type":"application/json"}, signal:AbortSignal.timeout(5500),
+      body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+    const data = await res.json();
+    if (!res.ok || data.error || !/^0x[0-9a-f]+$/i.test(data.result)) throw new Error("Network check unavailable.");
+    return BigInt(data.result);
+  }
+  async function paymentOptions(chain, payer, total) {
+    const [network, nativePriceId, marketChain, tokens] = NETWORKS[chain];
+    const [actualChain, gasBalance, gasPrice] = await Promise.all([
+      rpc(chain,"eth_chainId",[]), rpc(chain,"eth_getBalance",[payer,"latest"]), rpc(chain,"eth_gasPrice",[])
+    ]);
+    if (actualChain !== BigInt(chain)) throw new Error("Wrong payment network.");
+    if (gasBalance < 21000n * gasPrice || !gasBalance) return;
+    const native = {symbol:NATIVE[chain]?.symbol ?? "ETH", decimals:18, key:"coingecko:" + nativePriceId, balance:gasBalance};
+    const results = await Promise.allSettled(tokens.map(async ([symbol, decimals, address]) => ({
+      symbol, decimals, address, key:marketChain+":"+address,
+      balance:await rpc(chain,"eth_call",[{to:address,data:transfer.encodeFunctionData("balanceOf",[payer])},"latest"])
+    })));
+    const funded = results.flatMap(r => r.status === "fulfilled" && r.value.balance > 0n ? [r.value] : []);
+    const assets = [...funded, native];
+    const priced = assets.filter(a => a.address !== C.payToken);
+    const res = await fetch("https://coins.llama.fi/prices/current/" + priced.map(a => a.key).join(","),{signal:AbortSignal.timeout(5500)}).catch(() => null);
+    const prices = res?.ok ? (await res.json().catch(() => null))?.coins : null;
+    for (const asset of assets) {
+      const price = prices?.[asset.key];
+      const fixed = chain === 8453 && asset.address === C.payToken;
+      const micros = fixed ? 1000000 : Math.round(price?.price * 1000000);
+      if (!Number.isSafeInteger(micros) || micros <= 0 || (!fixed &&
+        (!Number.isFinite(price.timestamp) || Math.abs(Date.now()/1000-price.timestamp)>600 || !(price.confidence>=0.8)))) continue;
+      const raw = (total * 10n**BigInt(asset.decimals) + BigInt(micros) - 1n) / BigInt(micros);
+      if (raw > asset.balance) continue;
+      const tx = asset.address ? {to:asset.address,data:transfer.encodeFunctionData("transfer",[C.payTo,raw])} : {to:C.payTo,value:hex(raw)};
+      const gas = await rpc(chain,"eth_estimateGas",[{from:payer,...tx}]).catch(() => 0n);
+      if (gas && gasBalance >= gas*gasPrice + (asset.address ? 0n : raw)) {
+        return {chain,network,tx,amount:E.formatUnits(raw,asset.decimals).replace(/\.0$/, "")+" "+asset.symbol};
+      }
+    }
+    if (!prices || results.some(r => r.status === "rejected")) throw new Error("Some balances or prices could not be checked.");
+  }
+  async function choosePayment(session, quantity) {
+    const active = Number(await session.provider.request({method:"eth_chainId"}).catch(() => 0));
+    const payer = session.address;
+    const total = E.parseUnits(String(C.unitPrice),6) * BigInt(quantity);
+    const ordered = [...new Set([active,8453,...Object.keys(NETWORKS).map(Number)])].filter(id => NETWORKS[id]);
+    const scans = ordered.map(chain => paymentOptions(chain,payer,total).catch(() => null));
+    let unavailable = false;
+    for (const scan of scans) {
+      const plan = await scan;
+      if (plan) return plan;
+      if (plan === null) unavailable = true;
+    }
+    throw new Error(unavailable ? "Some networks could not be checked. Try again." : "No supported balance covers this payment and network fees.");
+  }
 
   function paint() {
     payBtn.hidden = true;
@@ -1140,18 +1203,18 @@ const MINT_CONFIG = {
     paint();
   }
 
-  async function ensureChain(provider) {
+  async function ensureChain(provider, chain) {
     const current = Number(await provider.request({ method: "eth_chainId" }));
-    if (current === C.chainId) return;
+    if (current === chain) return;
     try {
-      await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex(C.chainId) }] });
+      await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hex(chain) }] });
     } catch (e) {
       if (e && (e.code === 4902 || (e.data && e.data.originalError && e.data.originalError.code === 4902))) {
         await provider.request({ method: "wallet_addEthereumChain", params: [{
-          chainId: hex(C.chainId), chainName: C.chainName,
-          rpcUrls: [C.rpcUrl || RPC[C.chainId]],
-          nativeCurrency: NATIVE[C.chainId] || { name: "Ether", symbol: "ETH", decimals: 18 },
-          blockExplorerUrls: EXPLORER[C.chainId] ? [EXPLORER[C.chainId]] : []
+          chainId: hex(chain), chainName: NETWORKS[chain]?.[0] || C.chainName,
+          rpcUrls: [(chain === C.chainId && C.rpcUrl) || RPC[chain]],
+          nativeCurrency: NATIVE[chain] || { name: "Ether", symbol: "ETH", decimals: 18 },
+          blockExplorerUrls: EXPLORER[chain] ? [EXPLORER[chain]] : []
         }] });
       } else throw e;
     }
@@ -1166,27 +1229,26 @@ const MINT_CONFIG = {
     return "The transaction failed: " + m.slice(0, 140);
   }
 
-  async function run() {
+  async function run(plan) {
     const q = qty();
     if (!q || busy) return;
     busy = true; paint();
     try {
-      const raw = browserWallet.provider;
+      const session = browserWallet;
+      const payer = session.address;
+      const raw = session.provider;
+      const chain = plan?.chain ?? C.chainId;
       say("Check your wallet…");
-      await ensureChain(raw);
-      if (Number(await raw.request({ method: "eth_chainId" })) !== C.chainId) throw new Error("Select " + C.chainName + " in your wallet.");
+      await ensureChain(raw, chain);
+      const accounts = await raw.request({method:"eth_accounts"});
+      if (browserWallet !== session || qty() !== q || accounts[0]?.toLowerCase() !== payer.toLowerCase() ||
+          Number(await raw.request({method:"eth_chainId"})) !== chain) throw new Error("Wallet or network changed. Review payment again.");
       const bp = new E.BrowserProvider(raw);
-      const signer = await bp.getSigner(browserWallet.address);
+      const signer = await bp.getSigner(payer);
       let tx;
       if (payMode) {
-        const total = unitRaw() * BigInt(q);
         say("Confirm the payment in your wallet…");
-        if (!C.payToken || C.payToken === "native") {
-          tx = await signer.sendTransaction({ to: C.payTo, value: total, data: E.hexlify(E.toUtf8Bytes("pandalzero:mint:" + q)) });
-        } else {
-          const t = new E.Contract(C.payToken, ["function transfer(address to, uint256 amount) returns (bool)"], signer);
-          tx = await t.transfer(C.payTo, total);
-        }
+        tx = await signer.sendTransaction(plan.tx);
       } else {
         const ct = new E.Contract(C.contract, C.abi, signer);
         const unit = C.priceFn ? await ct[C.priceFn]() : BigInt(C.priceWei || "0");
@@ -1196,7 +1258,7 @@ const MINT_CONFIG = {
       }
       say("Payment sent. Waiting for confirmation…");
       await tx.wait();
-      const base = EXPLORER[C.chainId];
+      const base = EXPLORER[chain];
       const outcome = payMode ? "Collection payment confirmed." : "Minted " + q + (q === 1 ? " panda." : " pandas.");
       say(outcome + (base ? " Receipt: " + base + "/tx/" + tx.hash : " Tx: " + tx.hash));
       await readSupply();
@@ -1205,7 +1267,7 @@ const MINT_CONFIG = {
     } finally { busy = false; paint(); }
   }
 
-  form.addEventListener("submit", (ev) => {
+  form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     if (!E || !configured) return;
     if (!connected()) { $m("wallet-button").click(); return; }
@@ -1213,19 +1275,37 @@ const MINT_CONFIG = {
       const q = qty();
       if (!q || busy) return;
       const key = q + ":" + browserWallet.address.toLowerCase();
-      if (reviewedPayment !== key) {
-        reviewedPayment = key;
-        const total = fmt(unitRaw() * BigInt(q)) + " " + C.paySymbol;
-        say("Total: " + total + " on " + C.chainName + ", plus network fees.");
-        paint();
-        return;
+      if (reviewedPayment?.key === key && reviewedPayment.expires > Date.now()) {
+        const plan = reviewedPayment.plan;
+        reviewedPayment = undefined;
+        return run(plan);
       }
       reviewedPayment = undefined;
+      const session = browserWallet;
+      const original = session.address;
+      busy = true;
+      paint();
+      say("Checking supported wallet balances…");
+      try {
+        const plan = await choosePayment(session,q);
+        if (browserWallet !== session || session.address !== original || qty() !== q) {
+          say("Wallet or quantity changed. Check your balance again.");
+          return;
+        }
+        reviewedPayment = {key,plan,expires:Date.now()+60000};
+        say("Total: " + plan.amount + " on " + plan.network + ", plus network fees.");
+      } catch (error) {
+        say(error.message);
+      } finally {
+        busy = false;
+        paint();
+      }
+      return;
     }
     run();
   });
   window.addEventListener("pandalzero:wallet-change", () => {
-    if (reviewedPayment && !reviewedPayment.endsWith(":" + browserWallet?.address.toLowerCase())) reviewedPayment = undefined;
+    if (reviewedPayment && !reviewedPayment.key.endsWith(":" + browserWallet?.address.toLowerCase())) reviewedPayment = undefined;
     if (!busy && !reviewedPayment) say(connected() ? "Wallet connected." : "Connect a wallet to pay.");
     paint();
   });
