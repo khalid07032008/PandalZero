@@ -303,7 +303,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
       <a class="wordmark" href="#swap" aria-label="PandalZero home"><span class="panda-icon" aria-hidden="true"></span><span>PANDAL<span>ZERO</span></span></a>
       <nav class="main-nav" aria-label="Main navigation">
         <a href="#swap" data-nav="swap" aria-current="page">Swap</a>
-        <a href="#mint" data-nav="mint">Mint</a>
+        <a href="#mint" data-nav="mint">Payment</a>
         <a href="#waitlist" data-nav="waitlist">Waitlist</a>
       </nav>
       <button class="wallet-button" id="wallet-button" type="button" aria-haspopup="dialog" aria-controls="wallet-dialog"><span class="wallet-icon" aria-hidden="true"></span><span id="wallet-label">Connect Wallet</span></button>
@@ -389,7 +389,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
       </div>
       <aside class="collection-banner" aria-label="PandalZero collection">
         <div class="banner-content"><span class="panda-icon" aria-hidden="true"></span><div><strong>3,333 pixel pandas</strong><span>PandalZero collection</span></div></div>
-        <a class="outline-button" href="#mint">View mint</a>
+        <a class="outline-button" href="#mint">Go to payment</a>
       </aside>
     </section>
 
@@ -405,11 +405,11 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
         </figure>
         <div class="mint-panel">
           <header class="mint-panel-header">
-            <h1 id="mint-heading" tabindex="-1">Free Mint<span>.</span></h1>
+            <h1 id="mint-heading" tabindex="-1">Collection payment<span>.</span></h1>
             <span class="mint-state">Loading</span>
           </header>
           <div class="mint-supply" aria-label="Collection supply">
-            <div class="mint-supply-line"><span>Minted</span><strong>— / 3,333</strong></div>
+            <div class="mint-supply-line"><span id="mint-count-label">Collection size</span><strong>3,333</strong></div>
             <div class="mint-progress-track" aria-hidden="true"></div>
             <p>Reading the mint status…</p>
           </div>
@@ -472,7 +472,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
           <p class="network-label"><span class="zero-mark" aria-hidden="true">Ø</span> PANDALZERO</p>
           <h1 id="waitlist-heading" tabindex="-1">The <span>waitlist.</span></h1>
           <p class="intro-copy">Complete the quests and apply for an early spot.</p>
-          <a class="outline-button" href="#mint">View mint</a>
+          <a class="outline-button" href="#mint">Go to payment</a>
         </div>
         <div class="swap-card waitlist-card">
           <div class="card-heading"><div><h2>Waitlist quests</h2><p>The signup form is on the existing project site.</p></div></div>
@@ -582,7 +582,7 @@ function renderView(moveFocus = false) {
     if (link.dataset.nav === current) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  document.title = "PandalZero — " + current[0].toUpperCase() + current.slice(1);
+  document.title = "PandalZero — " + (current === "mint" ? "Payment" : current[0].toUpperCase() + current.slice(1));
   if (moveFocus) {
     $(current + "-heading").focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -1067,7 +1067,7 @@ const MINT_CONFIG = {
   /* USDC on Base: payToken "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", paySymbol "USDC", payDecimals 6 */
 
   maxSupply: 3333,
-  deliveryNote: "This payment supports the collection. It does not mint or reserve an NFT.",
+  deliveryNote: "This is the collection payment page. Minting will take place on a separate site after launch. This payment does not mint or reserve an NFT.",
 
   /* ---- OPTIONAL: on-chain contract mint (leave empty if you have no contract) ---- */
   contract: "",
@@ -1117,6 +1117,7 @@ const MINT_CONFIG = {
 
   function showSupply() {
     if (minted === null) return;
+    $m("mint-count-label").textContent = "Minted";
     const pct = Math.min(100, minted / C.maxSupply * 100);
     supplyEl.textContent = minted.toLocaleString("en-US") + " / " + C.maxSupply.toLocaleString("en-US");
     track.style.background = "linear-gradient(90deg,#241a33 " + pct + "%,var(--mint-line) " + pct + "%)";
@@ -1238,7 +1239,7 @@ const MINT_CONFIG = {
     say("Not configured yet: add your wallet address (payTo) in MINT_CONFIG, at the end of the file.");
     noteEl.textContent = "No payment address set.";
   } else if (payMode) {
-    $m("mint-heading").textContent = "PandalZero collection";
+    track.hidden = true;
     stateEl.textContent = "Payments open";
     supplyEl.textContent = C.maxSupply.toLocaleString("en-US") + " total";
     noteEl.textContent = C.deliveryNote;
