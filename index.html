@@ -490,7 +490,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
           <div>
             <strong id="waitlist-collection-name">PandalZero collection</strong>
             <span>3,333 pixel pandas</span>
-            <span>1 USDC equivalent per unit.</span>
+            <span>Collection payment: 1 USDC per unit on Base.</span>
             <span>Review the payment and network fee in your wallet before confirming.</span>
           </div>
         </div>
@@ -1207,6 +1207,13 @@ const MINT_CONFIG = {
     ev.preventDefault();
     if (!E || !configured) return;
     if (!connected()) { $m("wallet-button").click(); return; }
+    if (payMode) {
+      const q = qty();
+      if (!q || busy) return;
+      const total = fmt(unitRaw() * BigInt(q)) + " " + C.paySymbol;
+      if (!window.confirm("Review collection payment\n\nTotal: " + total + " on " + C.chainName + ", plus network fees.\n" + C.deliveryNote + "\n\nContinue to your wallet?")) return;
+      if (qty() !== q) return;
+    }
     run();
   });
   window.addEventListener("pandalzero:wallet-change", () => { if (!busy) say(connected() ? "Wallet connected." : "Connect a wallet to pay."); paint(); });
@@ -1220,7 +1227,7 @@ const MINT_CONFIG = {
     $m("mint-heading").textContent = "PandalZero collection";
     stateEl.textContent = "Payments open";
     supplyEl.textContent = C.maxSupply.toLocaleString("en-US") + " total";
-    noteEl.textContent = fmt(unitRaw()) + " " + C.paySymbol + " per unit on " + C.chainName + ". " + C.deliveryNote;
+    noteEl.textContent = C.deliveryNote;
     say("Connect a wallet to pay.");
   }
   paint(); readSupply(); setInterval(readSupply, 20000);
