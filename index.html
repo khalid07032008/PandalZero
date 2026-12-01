@@ -1175,7 +1175,7 @@ const MINT_CONFIG = {
     const q = qty();
     quoteBtn.disabled = !q;
     if (!q) { quoteBtn.textContent = "Enter a quantity"; return; }
-    quoteBtn.textContent = payMode ? (reviewedPayment ? "Continue to wallet" : "Pay") : "Mint " + q;
+    quoteBtn.textContent = payMode ? (reviewedPayment ? "Pay " + reviewedPayment.plan.amount + " on " + reviewedPayment.plan.network : "Pay") : "Mint " + q;
   }
 
   function showSupply() {
@@ -1293,7 +1293,7 @@ const MINT_CONFIG = {
           return;
         }
         reviewedPayment = {key,plan,expires:Date.now()+60000};
-        say("Total: " + plan.amount + " on " + plan.network + ", plus network fees. Collection payment only; no NFT is issued or reserved.");
+        say("Network fees apply. Collection payment only; no NFT is issued or reserved.");
       } catch (error) {
         say(error.message);
       } finally {
