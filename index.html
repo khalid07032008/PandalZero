@@ -436,6 +436,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
             </fieldset>
             <button class="primary-button" id="mint-quote-button" type="submit" disabled>Connect Wallet</button>
             <button class="primary-button" id="mint-pay-button" type="button" hidden>Pay with wallet</button>
+            <p class="checkout-help" id="collection-payment-review" role="status" hidden><strong id="collection-review-total"></strong><span> · Network fees apply · No NFT is issued or reserved.</span></p>
             <p class="checkout-help" id="mint-payment-status" role="status">Connect a wallet to pay.</p>
           </form>
           <details class="checkout-recovery mint-payment" id="mint-payment-recovery" hidden>
@@ -464,10 +465,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
             <li><button class="panda-card" type="button" aria-label="View panda #3182" aria-haspopup="dialog"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAWCAIAAABL1vtsAAAArUlEQVR4nGP4f+MQhYhhWBohCAb4NWCqYUCWUwADPKZgVYPdCDwAnxFwR37HC/B5BGIEfv1wU3CGBTH6MU3BYoQCDCDrQRMkYAQ85DCDAFkNjV0BAf/BABr+YEBCWCAbgQxINgJuOdw5hI3AagquoMWXU9FUf+ha8KFrAR792I3Q0tJ74GoFQSs0FFZoKMC5Wlp6BIyA+x+XEfBwwWeElpYeQUTACMy4xARoRgAABh8UjVaixcYAAAAASUVORK5CYII=" width="22" height="22" alt="" loading="lazy"><span>#3182</span></button></li>
         </ul>
       </section>
-      <div id="collection-payment-review" role="status" hidden style="position:fixed;z-index:5;bottom:0;left:0;right:0;padding:10px 16px;background:#21182d;border-top:1px solid #725c88;text-align:center;color:#fff;font-size:14px">
-        <strong id="collection-review-total"></strong>
-        <span> · Network fees apply · Collection payment only, no NFT</span>
-      </div>
+      
     </section>
 
     <section id="waitlist" data-view="waitlist" aria-labelledby="waitlist-heading" hidden>
@@ -493,6 +491,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
           <span class="panda-icon" aria-hidden="true"></span>
           <div>
             <strong id="waitlist-collection-name">PandalZero collection</strong>
+            <span>Network fees apply. Collection payment only, no NFT.</span>
             <span>This is the collection payment page. Minting will take place on a separate site after launch. This payment does not mint or reserve an NFT.</span>
             <span>3,333 pixel pandas</span>
             <span>Collection payment: 1 USDC equivalent per unit. The selected currency and network appear before you confirm.</span>
