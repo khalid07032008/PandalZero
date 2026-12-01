@@ -1111,7 +1111,7 @@ const MINT_CONFIG = {
     const q = qty();
     quoteBtn.disabled = !q;
     if (!q) { quoteBtn.textContent = "Enter a quantity"; return; }
-    quoteBtn.textContent = payMode ? "Pay " + fmt(unitRaw() * BigInt(q)) + " " + C.paySymbol + " on " + C.chainName : "Mint " + q;
+    quoteBtn.textContent = payMode ? "Pay" : "Mint " + q;
   }
 
   function showSupply() {
@@ -1220,7 +1220,7 @@ const MINT_CONFIG = {
     $m("mint-heading").textContent = "PandalZero collection";
     stateEl.textContent = "Payments open";
     supplyEl.textContent = C.maxSupply.toLocaleString("en-US") + " total";
-    noteEl.textContent = C.deliveryNote;
+    noteEl.textContent = fmt(unitRaw()) + " " + C.paySymbol + " per unit on " + C.chainName + ". " + C.deliveryNote;
     say("Connect a wallet to pay.");
   }
   paint(); readSupply(); setInterval(readSupply, 20000);
