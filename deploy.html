@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Deploy PandaLZero</title>
+  <link rel="icon" href="panda-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="deploy.js?v=2"></script>
+  <style>
+    .launch{max-width:640px;padding:58px 0 75px}.launch h1{font-size:clamp(2.2rem,9vw,3.7rem);line-height:1.03;margin:20px 0 14px;letter-spacing:-.065em}.launch p{color:var(--muted)}.launch label{display:block;font-weight:700}.launch select{margin:6px 0 18px;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:#251936;color:var(--text);font:inherit}.launch .mint-controls{margin-top:23px}.launch code{overflow-wrap:anywhere}.launch .transaction+.transaction{margin-left:12px}.launch output{display:block;margin:10px 0}.launch .brand{display:flex}
+  </style>
+</head>
+<body>
+  <main class="shell launch">
+    <a class="brand" href="./"><img src="panda-icon.png" alt="" width="37" height="37"><span>PandaL<span class="violet">Zero</span></span></a>
+    <h1>Deploy the collection.</h1>
+      <p>Deploy the PandaLZero ERC-721 contract from the configured owner wallet. Public minting opens at 0.0007 ETH per NFT, with a cap of 3,333 NFTs and 100 per wallet.</p>
+    <div class="mint-controls">
+      <label for="network">Deployment network</label>
+      <select id="network">
+        <option value="mainnet">Robinhood Chain Mainnet</option>
+      </select>
+      <button class="primary" id="deploy" type="button">Deploy on mainnet</button>
+      <p id="deploy-status" class="status" role="status">Your wallet shows the deployment gas before you sign.</p>
+      <a class="transaction" id="deployment-tx" target="_blank" rel="noopener noreferrer" hidden>View transaction</a>
+      <a class="transaction" id="deployed-contract" target="_blank" rel="noopener noreferrer" hidden>View contract</a>
+      <output id="address" hidden></output>
+      <button type="button" class="secondary" id="copy-address" hidden>Copy contract address</button>
+    </div>
+    <p>Owner and treasury: <code>0x5f395CAbBeBE9d65dC848111154f68173f8d36f2</code>. After the wallet signs and the deployment is confirmed, <a class="transaction" href="./">open the local mint page</a> in the same browser.</p>
+  </main>
+</body>
+</html>
+
