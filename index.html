@@ -489,6 +489,7 @@ h1 span { color: var(--bright); text-shadow: 0 0 30px #8754f049; }
           <span class="panda-icon" aria-hidden="true"></span>
           <div>
             <strong id="waitlist-collection-name">PandalZero collection</strong>
+            <span>This is the collection payment page. Minting will take place on a separate site after launch. This payment does not mint or reserve an NFT.</span>
             <span>3,333 pixel pandas</span>
             <span>Collection payment: 1 USDC equivalent per unit. The selected currency and network appear before you confirm.</span>
             <span>Review the payment and network fee in your wallet before confirming.</span>
@@ -1067,7 +1068,6 @@ const MINT_CONFIG = {
   /* USDC on Base: payToken "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", paySymbol "USDC", payDecimals 6 */
 
   maxSupply: 3333,
-  deliveryNote: "This is the collection payment page. Minting will take place on a separate site after launch. This payment does not mint or reserve an NFT.",
 
   /* ---- OPTIONAL: on-chain contract mint (leave empty if you have no contract) ---- */
   contract: "",
@@ -1293,7 +1293,7 @@ const MINT_CONFIG = {
           return;
         }
         reviewedPayment = {key,plan,expires:Date.now()+60000};
-        say("Total: " + plan.amount + " on " + plan.network + ", plus network fees.");
+        say("Total: " + plan.amount + " on " + plan.network + ", plus network fees. Collection payment only; no NFT is issued or reserved.");
       } catch (error) {
         say(error.message);
       } finally {
@@ -1322,7 +1322,7 @@ const MINT_CONFIG = {
     track.hidden = true;
     stateEl.textContent = "Payments open";
     supplyEl.textContent = C.maxSupply.toLocaleString("en-US") + " total";
-    noteEl.textContent = C.deliveryNote;
+    noteEl.hidden = true;
     say("Connect a wallet to pay.");
   }
   paint(); readSupply(); setInterval(readSupply, 20000);
